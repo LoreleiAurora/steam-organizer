@@ -1,0 +1,61 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "steam-game-watcher"
+version = "0.1.0"
+description = "Watches Steam library folders and maintains ~/Games/<game>/ with symlinks and launchers"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Lorelei Aurora", email = "iam@l5i.me" }]
+keywords = ["steam", "gaming", "systemd", "inotify", "arch-linux"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment",
+]
+
+[project.optional-dependencies]
+icons = ["Pillow>=10.0.0"]
+dev = [
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+    "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
+]
+
+[project.scripts]
+steam-game-watcher = "steam_game_watcher.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/LoreleiAurora/steam-organizer"
+Repository = "https://github.com/LoreleiAurora/steam-organizer"
+Issues = "https://github.com/LoreleiAurora/steam-organizer/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/steam_game_watcher"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v --cov=steam_game_watcher --cov-report=term-missing"
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["PIL.*"]
+ignore_missing_imports = true

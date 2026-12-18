@@ -1,0 +1,6 @@
+#!/bin/sh
+# Commit-msg hook: enforce Conventional Commit messages.
+# Same check CI runs on every PR (see ci.yml's commits job).
+
+# Strip comment lines, then validate what remains.
+sed -e 's/^#.*//' "$1" | .github/scripts/check-commit-msg.sh

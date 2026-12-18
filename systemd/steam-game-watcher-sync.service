@@ -1,0 +1,10 @@
+[Unit]
+Description=Steam Game Library Watcher (one-shot sync)
+After=default.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python -m steam_game_watcher sync
+
+[Install]
+WantedBy=default.target

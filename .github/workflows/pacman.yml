@@ -1,0 +1,106 @@
+# Build the Steam Game Watcher package and upload it to the pacman
+# repo, which signs, indexes, and serves everything.
+#
+#   push of a v* tag  -> steam-game-watcher from the release tarball
+#   push to main      -> steam-game-watcher-git from main
+
+name: Pacman
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+# A tag created by the Release workflow won't fire the push trigger
+# (same-push GITHUB_TOKEN runs are suppressed), so chain off Release.
+concurrency:
+  group: pacman
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package
+    runs-on: ubuntu-latest
+    environment: release
+    container:
+      image: archlinux/archlinux:base-devel
+    steps:
+      - name: Update the container
+        run: |
+          pacman-key --init
+          pacman -Syy --disable-download-timeout --needed --noconfirm archlinux-keyring
+          pacman-key --populate archlinux
+          pacman -Syu --disable-download-timeout --needed --noconfirm
+          pacman -S --disable-download-timeout --needed --noconfirm git jq github-cli python inotify-tools python-build python-installer python-hatchling
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Pick the PKGBUILD
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Tag pushes build the release package; the Release workflow
+          # also chains here, so its runs resolve the newest v* tag via
+          # the API instead of the checkout ref.
+          ref_type="$GITHUB_REF_TYPE"
+          ref_name="$GITHUB_REF_NAME"
+          if [ "${{ github.event_name }}" = workflow_run ]; then
+            ref_type=tag
+            ref_name="$(gh api "repos/${GITHUB_REPOSITORY}/tags" --paginate --jq '.[].name' | grep '^v' | sort -V | tail -1)"
+          fi
+          if [ "$ref_type" = tag ] && [ -n "$ref_name" ]; then
+            cp packaging/pacman-repo/pkgbuilds/steam-game-watcher/PKGBUILD .
+            tag="${ref_name#v}"
+            sed -i "s/^pkgver=.*/pkgver=$tag/" PKGBUILD
+          else
+            cp packaging/pacman-repo/pkgbuilds/steam-game-watcher-git/PKGBUILD .
+          fi
+          find . -name PKGBUILD
+
+      - name: Build the package
+        run: |
+          set -euo pipefail
+          # makepkg refuses to run as root; give the builder a normal user.
+          useradd -m builder
+          chown -R builder:builder .
+          sed -i 's,#MAKEFLAGS="-j2",MAKEFLAGS="-j$(nproc)",g' /etc/makepkg.conf
+          sudo -u builder makepkg --noconfirm --noprogressbar
+          ls *.pkg.tar.zst
+
+      - name: Upload the package
+        env:
+          PACMAN_REPO_TOKEN: ${{ secrets.PACMAN_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$PACMAN_REPO_TOKEN" || { echo "PACMAN_REPO_TOKEN is not configured" >&2; exit 1; }
+          pkg="$(ls *.pkg.tar.zst)"
+          for attempt in 1 2 3; do
+            host_dir="$RUNNER_TEMP/pacman-repo"
+            rm -rf "$host_dir"
+            git clone --depth 1 "https://x-access-token:${PACMAN_REPO_TOKEN}@github.com/LoreleiAurora/pacman-repo.git" "$host_dir"
+            cp "$pkg" "$host_dir/"
+            git -C "$host_dir" config user.name "Lorelei Aurora"
+            git -C "$host_dir" config user.email "iam@l5i.me"
+            git -C "$host_dir" add -A
+            if git -C "$host_dir" diff --cached --quiet; then
+              echo "Already published"
+              exit 0
+            fi
+            git -C "$host_dir" commit -q -m "Publish $pkg"
+            if git -C "$host_dir" push -q origin main; then
+              exit 0
+            fi
+            echo "push rejected (attempt $attempt), retrying" >&2
+            sleep 10
+          done
+          echo "could not push to the pacman repo" >&2
+          exit 1

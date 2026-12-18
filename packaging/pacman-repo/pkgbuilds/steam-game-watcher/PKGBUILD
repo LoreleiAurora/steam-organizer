@@ -1,0 +1,33 @@
+# Maintainer: Lorelei Aurora <iam@l5i.me>
+pkgname=steam-game-watcher
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Keep ~/Games synced with Steam libraries using symlinks and launchers"
+arch=('any')
+url="https://github.com/LoreleiAurora/steam-organizer"
+license=('MIT')
+depends=('python' 'inotify-tools')
+optdepends=(
+  'python-pillow: convert JPEG/WebP icons'
+  'imagemagick: fallback icon conversion'
+)
+makedepends=('python-build' 'python-installer' 'python-hatchling')
+_repo=steam-organizer
+source=("$_repo-v$pkgver.tar.gz::https://github.com/LoreleiAurora/$_repo/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir"/"$_repo-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+package() {
+  cd "$srcdir"/"$_repo-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+
+  install -Dm644 systemd/steam-game-watcher.service \
+    "$pkgdir/usr/lib/systemd/user/steam-game-watcher.service"
+  install -Dm644 systemd/steam-game-watcher-sync.service \
+    "$pkgdir/usr/lib/systemd/user/steam-game-watcher-sync.service"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Pre-commit hook: block commits that would fail lint in CI.
+# Same checks `make lint` enforces, minus the slow type check.
+
+if ! ruff check . || ! ruff format --check .; then
+	echo ""
+	echo "Commit blocked. Run 'ruff check --fix . && ruff format .', fix"
+	echo "anything left over, then commit again."
+	exit 1
+fi

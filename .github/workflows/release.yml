@@ -1,0 +1,129 @@
+# Changesets release flow.
+#
+#   push to main with pending .changeset/*.md
+#     -> release PR that bumps the version and changelog
+#     -> merge it and the publish job tags v<version>
+#
+#   push to main where the version has no v* tag yet
+#     -> tag v<version>, GitHub release with that changelog section
+name: Release
+
+on:
+  push:
+    branches: [ main ]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  # Turn changesets into a release PR. Normal CI runs on the PR too.
+  version:
+    name: Version Packages
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      changesets: ${{ steps.prepare.outputs.changesets }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # prepare-release.py checks existing tags to decide whether the
+          # version bumps or stays put for a first release.
+          fetch-tags: true
+
+      - name: Prepare version bump
+        id: prepare
+        run: |
+          set -euo pipefail
+          out="$(python3 .github/scripts/prepare-release.py)"
+          echo "out=$out" >> "$GITHUB_OUTPUT"
+          if [ "$out" = "no-changesets" ]; then
+            echo "changesets=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changesets=true" >> "$GITHUB_OUTPUT"
+            version="$(grep '^version = ' pyproject.toml | cut -d'"' -f2)"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create release PR
+        if: steps.prepare.outputs.changesets == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          branch: changesets/version-bump
+          delete-branch: true
+          commit-message: "chore(release): version packages ${{ steps.prepare.outputs.version }}"
+          title: "chore(release): ${{ steps.prepare.outputs.version }}"
+          body: |
+            Automated changesets release.
+
+            On merge this tags `v${{ steps.prepare.outputs.version }}`
+            and publishes a GitHub Release with the wheel and sdist.
+
+  # Runs on every push to main, but only releases when the merged PR
+  # actually changed the version and that version has no tag yet.
+  publish:
+    name: Publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # The detect step checks whether the current version is already
+          # tagged; without the tags it would re-release old versions.
+          fetch-tags: true
+
+      - name: Detect release
+        id: detect
+        run: |
+          set -euo pipefail
+          version="$(grep '^version = ' pyproject.toml | cut -d'"' -f2)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-SNAPSHOT ]]; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif git rev-parse -q --verify "refs/tags/v$version" >/dev/null \
+            || git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          elif ! grep -q "^## $version\$" CHANGELOG.md 2>/dev/null; then
+            # The release PR that consumes pending changesets writes the
+            # changelog section; until then there is nothing to publish.
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.detect.outputs.release == 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Test
+        if: steps.detect.outputs.release == 'true'
+        run: |
+          python -m pip install -e ".[dev]"
+          pytest
+
+      - name: Build distributions
+        if: steps.detect.outputs.release == 'true'
+        run: |
+          python -m pip install build
+          python -m build
+
+      - name: Release notes
+        if: steps.detect.outputs.release == 'true'
+        run: python3 .github/scripts/release-notes.py "${{ steps.detect.outputs.version }}" > notes.md
+
+      - name: Publish GitHub Release
+        if: steps.detect.outputs.release == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.detect.outputs.version }}
+          name: ${{ steps.detect.outputs.version }}
+          body_path: notes.md
+          files: dist/*
+          fail_on_unmatched_files: true

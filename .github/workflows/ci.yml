@@ -1,0 +1,86 @@
+# Turn pending .changeset/*.md files into a release PR, then publish
+# the version when the PR lands on main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A new push on the same ref (Renovate's rebase-and-push does that a
+# lot) supersedes the previous run instead of stacking up jobs.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Validate pull request commits
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          git log --format=%s "${{ github.event.pull_request.base.sha }}..HEAD" \
+            | .github/scripts/check-commit-msg.sh
+
+      - name: Validate pushed commits
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          # Fallback to the head commit alone if the pre-push sha is no
+          # longer reachable (force push removed it).
+          if ! git log --format=%s "${{ github.event.before }}..${{ github.sha }}" >/tmp/subjects 2>/dev/null; then
+            git log --format=%s -1 "${{ github.sha }}" >/tmp/subjects
+          fi
+          .github/scripts/check-commit-msg.sh </tmp/subjects
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Ruff
+        run: |
+          python -m pip install ruff
+          ruff check .
+          ruff format --check .
+
+      - name: Mypy
+        run: |
+          python -m pip install mypy
+          mypy src/steam_game_watcher
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Run tests
+        run: |
+          python -m pip install -e ".[dev]"
+          pytest

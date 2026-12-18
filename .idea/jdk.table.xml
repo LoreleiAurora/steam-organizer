@@ -1,0 +1,30 @@
+<application>
+  <component name="ProjectJdkTable">
+    <jdk version="2">
+      <name value="Python 3.12 (steam-organizer)" />
+      <type value="Python SDK" />
+      <version value="Python 3.12.16" />
+      <homePath value="$PROJECT_DIR$/.venv/bin/python" />
+      <roots>
+        <annotationsPath>
+          <root type="composite" />
+        </annotationsPath>
+        <classPath>
+          <root type="composite">
+            <root url="file://$PROJECT_DIR$/.venv/lib/python3.12/site-packages" type="simple" />
+          </root>
+        </classPath>
+        <javadocPath>
+          <root type="composite" />
+        </javadocPath>
+        <sourcePath>
+          <root type="composite" />
+        </sourcePath>
+      </roots>
+      <additional ASSOCIATED_PROJECT_PATH="$PROJECT_DIR$" REQUIREMENTS_FILE="pyproject.toml" WORKING_DIRECTORY="$PROJECT_DIR$" SDK_UUID="c8c724d0-0ac5-4e9d-a822-e28cf03783c8" IS_UV="true" UV_WORKING_DIR="$PROJECT_DIR$" UV_VENV_PATH="$PROJECT_DIR$/.venv" UV_TOOL_PATH="$USER_HOME$/.local/bin/uv">
+        <setting name="FLAVOR_ID" value="UvSdkFlavor" />
+        <setting name="FLAVOR_DATA" value="{&quot;uvWorkingDirectory&quot;:&quot;$PROJECT_DIR$&quot;,&quot;venvPath&quot;:&quot;$PROJECT_DIR$/.venv&quot;,&quot;uvPath&quot;:&quot;$USER_HOME$/.local/bin/uv&quot;}" />
+      </additional>
+    </jdk>
+  </component>
+</application>

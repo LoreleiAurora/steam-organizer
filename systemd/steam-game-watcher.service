@@ -1,0 +1,12 @@
+[Unit]
+Description=Steam Game Library Watcher
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python -m steam_game_watcher watch
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
