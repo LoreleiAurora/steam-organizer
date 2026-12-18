@@ -87,6 +87,12 @@ jobs:
             host_dir="$RUNNER_TEMP/pacman-repo"
             rm -rf "$host_dir"
             git clone --depth 1 "https://x-access-token:${PACMAN_REPO_TOKEN}@github.com/LoreleiAurora/pacman-repo.git" "$host_dir"
+            # one release per package: an existing file with the same
+            # name is that same package, rebuilt or not
+            if [ -e "$host_dir/$pkg" ]; then
+              echo "Already published"
+              exit 0
+            fi
             cp "$pkg" "$host_dir/"
             git -C "$host_dir" config user.name "Lorelei Aurora"
             git -C "$host_dir" config user.email "iam@l5i.me"
