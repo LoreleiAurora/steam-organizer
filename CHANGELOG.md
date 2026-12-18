@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Keep ~/Games/<game>/ in sync with your Steam libraries: symlinks, launchers, folder icons, and launch options; install from the pacman repo at pacman.l5i.me.
+
 ## 0.1.0
 
 - Keep `~/Games/<game>/` in sync with your Steam libraries: symlinks to install and compatdata directories, `.desktop` launchers, and folder icons.
