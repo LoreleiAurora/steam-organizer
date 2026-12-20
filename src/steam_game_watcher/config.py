@@ -54,19 +54,26 @@ def load_config() -> configparser.ConfigParser:
         save_config(config)
     else:
         config.read(CONFIG_FILE)
+        changed = False
         if not config.has_section("paths"):
             config.add_section("paths")
+            changed = True
         for key, val in _default_paths().items():
             if not config.has_option("paths", key):
                 config.set("paths", key, val)
+                changed = True
         if not config.has_section("launch"):
             config.add_section("launch")
-            if not config.has_option("launch", "default_launch_options"):
-                config.set(
-                    "launch",
-                    "default_launch_options",
-                    _hardcoded_default_launch_options(),
-                )
+            changed = True
+        if not config.has_option("launch", "default_launch_options"):
+            config.set(
+                "launch",
+                "default_launch_options",
+                _hardcoded_default_launch_options(),
+            )
+            changed = True
+        if changed:
+            save_config(config)
 
     return config
 
