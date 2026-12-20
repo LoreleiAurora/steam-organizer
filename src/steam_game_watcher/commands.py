@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from steam_game_watcher.config import (
+    BLACKLIST_SECTION,
     CONFIG_FILE,
     GAME_SECTION_PREFIX,
     detect_default_launch_options,
@@ -86,6 +87,10 @@ def cmd_config() -> None:
         print("\n[launch]")
         for key in config.options("launch"):
             print(f"  {key} = {config.get('launch', key)}")
+        if config.has_section(BLACKLIST_SECTION):
+            print(f"\n[{BLACKLIST_SECTION}]")
+            for key in config.options(BLACKLIST_SECTION):
+                print(f"  {key} = {config.get(BLACKLIST_SECTION, key)}")
         return
 
     section, _, key = sys.argv[2].partition(".")
@@ -108,6 +113,15 @@ def cmd_config() -> None:
             print("Run 'steam-game-watcher set-defaults' (with Steam closed) to apply.")
         else:
             print(f"Unknown launch key: {key}")
+            sys.exit(1)
+    elif section == BLACKLIST_SECTION and len(sys.argv) >= 4:
+        if key in ("enabled", "patterns"):
+            val = " ".join(sys.argv[3:])
+            config.set(BLACKLIST_SECTION, key, val)
+            save_config(config)
+            print(f"Set {key} = {val}")
+        else:
+            print(f"Unknown blacklist key: {key}")
             sys.exit(1)
     else:
         print("Usage: steam-game-watcher config [section.key] [value]")

@@ -10,6 +10,7 @@ It also picks up non-Steam shortcuts from `shortcuts.vdf`, fills in default laun
 - Reads non-Steam shortcuts from `shortcuts.vdf`
 - Looks for icons in Steam's library cache and installs them into hicolor, converting with Pillow or ImageMagick when needed
 - Writes `.desktop` launchers and `.directory` icon metadata
+- Skips Steam tools and runtimes like Proton, Steam Linux Runtime, and Steamworks Shared by default, with a configurable `[blacklist]` section
 - Applies default launch options once Steam is closed and the game list changed, checking for CachyOS Proton, game-performance, gamemoderun, and mangohud
 - Cleans up managed files for games that are no longer tracked, without touching other files in the folder
 

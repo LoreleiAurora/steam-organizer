@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import configparser
 import os
 import stat
 from types import SimpleNamespace
@@ -388,3 +389,56 @@ def test_sync_skips_missing_cleanup_folder(
     sync_mod.sync()
 
     assert recorded["db_written"] == set()
+
+
+def test_sync_blacklists_runtime_tools_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorded = _setup_common(tmp_path, monkeypatch)
+    lib = tmp_path / "Steam"
+    games = {
+        "GameA": _make_steam_game(lib, "10", "GameA"),
+        "Proton - Experimental": _make_steam_game(
+            lib, "1493710", "Proton - Experimental"
+        ),
+        "SteamLinuxRuntime_sniper": _make_steam_game(
+            lib, "1628350", "SteamLinuxRuntime_sniper"
+        ),
+        "Steamworks Shared": _make_steam_game(lib, "228980", "Steamworks Shared"),
+    }
+    monkeypatch.setattr(sync_mod, "get_installed_games", lambda cfg: games)
+    monkeypatch.setattr(sync_mod, "get_steam_libraries", lambda cfg: [str(lib)])
+
+    sync_mod.sync()
+
+    games_dir = tmp_path / "Games"
+    assert (games_dir / "GameA").is_dir()
+    assert not (games_dir / "Proton - Experimental").exists()
+    assert not (games_dir / "SteamLinuxRuntime_sniper").exists()
+    assert not (games_dir / "Steamworks Shared").exists()
+    assert recorded["db_written"] == {"GameA"}
+
+
+def test_sync_blacklist_can_be_disabled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorded = _setup_common(tmp_path, monkeypatch)
+    cfg = configparser.ConfigParser(interpolation=None)
+    cfg.optionxform = lambda option: option  # type: ignore[method-assign]
+    cfg.add_section("blacklist")
+    cfg.set("blacklist", "enabled", "false")
+    monkeypatch.setattr("steam_game_watcher.config.load_config", lambda: cfg)
+    lib = tmp_path / "Steam"
+    games = {
+        "GameA": _make_steam_game(lib, "10", "GameA"),
+        "Proton - Experimental": _make_steam_game(
+            lib, "1493710", "Proton - Experimental"
+        ),
+    }
+    monkeypatch.setattr(sync_mod, "get_installed_games", lambda c: games)
+    monkeypatch.setattr(sync_mod, "get_steam_libraries", lambda c: [str(lib)])
+
+    sync_mod.sync()
+
+    assert (tmp_path / "Games" / "Proton - Experimental").is_dir()
+    assert recorded["db_written"] == {"GameA", "Proton - Experimental"}

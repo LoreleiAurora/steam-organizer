@@ -11,6 +11,7 @@ from steam_game_watcher.config import (
     NS_PREFIX,
     get_games_dir,
     get_install_override,
+    is_blacklisted,
     read_db,
     read_game_overrides,
     write_db,
@@ -105,8 +106,16 @@ def sync() -> None:
     games_dir = get_games_dir(config)
     game_overrides = read_game_overrides(config)
 
-    steam_games = get_installed_games(config)
-    non_steam_games = get_non_steam_games(config)
+    steam_games = {
+        name: info
+        for name, info in get_installed_games(config).items()
+        if not is_blacklisted(name, config)
+    }
+    non_steam_games = {
+        name: info
+        for name, info in get_non_steam_games(config).items()
+        if not is_blacklisted(name.removeprefix("ns:"), config)
+    }
     db = read_db()
     new_db: set[str] = set()
 
