@@ -260,6 +260,11 @@ def test_load_config_fills_missing_sections(
     assert cfg.get("paths", "games_dir") == str(Path.home() / "Games")
     assert cfg.has_section("launch")
     assert get_default_launch_options(cfg) == "%command%"
+    saved = configparser.ConfigParser(interpolation=None)
+    saved.optionxform = lambda option: option  # type: ignore[method-assign]
+    saved.read(cfg_file)
+    assert saved.has_option("paths", "steam_dir")
+    assert saved.get("launch", "default_launch_options") == "%command%"
 
 
 def test_icons_and_librarycache_paths(tmp_path: Path) -> None:
