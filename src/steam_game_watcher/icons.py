@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from typing import TYPE_CHECKING, Any
@@ -106,11 +107,27 @@ def find_librarycache_icon(config: Any, appid: str) -> Path | None:
     librarycache = get_librarycache(config)
     if not librarycache.is_dir():
         return None
+    # Legacy Steam layout: <librarycache>/<appid>_icon.<ext>
     for ext in (".jpg", ".png", ".ico", ""):
         candidate = librarycache / f"{appid}_icon{ext}"
         if candidate.is_file():
             return candidate
-    return None
+    # Modern Steam layout: <librarycache>/<appid>/<40-hex-hash>.<ext>
+    app_dir = librarycache / appid
+    if not app_dir.is_dir():
+        return None
+    for name in ("icon.png", "icon.jpg", "icon.ico", "icon.webp"):
+        candidate = app_dir / name
+        if candidate.is_file():
+            return candidate
+    hashed = sorted(
+        entry
+        for entry in app_dir.iterdir()
+        if entry.is_file()
+        and re.fullmatch(r"[0-9a-f]{40}(?:\.[A-Za-z0-9]+)?", entry.name)
+        and detect_image_format(entry) is not None
+    )
+    return hashed[0] if hashed else None
 
 
 def resolve_icon(

@@ -238,6 +238,20 @@ def test_find_librarycache_icon(tmp_path: Path) -> None:
     assert find_librarycache_icon(cfg, "42") == icon
 
 
+def test_find_librarycache_icon_modern_layout(tmp_path: Path) -> None:
+    cfg = _make_config(tmp_path)
+    librarycache = tmp_path / "Steam" / "appcache" / "librarycache"
+    app_dir = librarycache / "42"
+    app_dir.mkdir(parents=True)
+    (app_dir / "logo.png").write_bytes(b"\x89PNG\r\n\x1a\nlogo")
+    (app_dir / "header.jpg").write_bytes(b"\xff\xd8header")
+    assert find_librarycache_icon(cfg, "42") is None
+
+    icon = app_dir / ("a" * 40 + ".jpg")
+    icon.write_bytes(b"\xff\xd8icon")
+    assert find_librarycache_icon(cfg, "42") == icon
+
+
 def test_resolve_icon_override_and_hicolor(tmp_path: Path) -> None:
     cfg = _make_config(tmp_path)
 
@@ -267,6 +281,29 @@ def test_resolve_icon_installs_librarycache_png(
     source.write_bytes(b"\x89PNG\r\n\x1a\ncontent")
     logs: list[str] = []
     monkeypatch.setattr(icons_mod, "log", logs.append)
+
+    assert resolve_icon(cfg, "42") == "steam_icon_42"
+    assert (tmp_path / "icons" / "256x256" / "apps" / "steam_icon_42.png").is_file()
+    assert logs and "Installed icon for appid 42" in logs[0]
+
+
+def test_resolve_icon_installs_modern_librarycache_icon(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cfg = _make_config(tmp_path)
+    librarycache = tmp_path / "Steam" / "appcache" / "librarycache"
+    app_dir = librarycache / "42"
+    app_dir.mkdir(parents=True)
+    source = app_dir / ("a" * 40 + ".jpg")
+    source.write_bytes(b"\xff\xd8data")
+    logs: list[str] = []
+    monkeypatch.setattr(icons_mod, "log", logs.append)
+
+    def fake_pillow(src: Path, dest: Path, size: int) -> bool:
+        dest.write_bytes(b"converted")
+        return True
+
+    monkeypatch.setattr(icons_mod, "try_pillow_convert", fake_pillow)
 
     assert resolve_icon(cfg, "42") == "steam_icon_42"
     assert (tmp_path / "icons" / "256x256" / "apps" / "steam_icon_42.png").is_file()
