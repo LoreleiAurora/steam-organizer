@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import configparser
+import fnmatch
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 # default config paths and file names
 
@@ -21,6 +23,8 @@ MANAGED_FILES = {
 
 NS_PREFIX = "ns:"
 GAME_SECTION_PREFIX = "game: "
+BLACKLIST_SECTION = "blacklist"
+DEFAULT_BLACKLIST_PATTERNS = ("Proton*", "SteamLinuxRuntime*", "Steamworks Shared")
 
 
 def _default_paths() -> dict[str, str]:
@@ -29,6 +33,13 @@ def _default_paths() -> dict[str, str]:
         "games_dir": f"{home}/Games",
         "steam_dir": f"{home}/.local/share/Steam",
         "icons_dir": f"{home}/.local/share/icons/hicolor",
+    }
+
+
+def _default_blacklist() -> dict[str, str]:
+    return {
+        "enabled": "true",
+        "patterns": ", ".join(DEFAULT_BLACKLIST_PATTERNS),
     }
 
 
@@ -72,6 +83,13 @@ def load_config() -> configparser.ConfigParser:
                 _hardcoded_default_launch_options(),
             )
             changed = True
+        if not config.has_section(BLACKLIST_SECTION):
+            config.add_section(BLACKLIST_SECTION)
+            changed = True
+        for key, val in _default_blacklist().items():
+            if not config.has_option(BLACKLIST_SECTION, key):
+                config.set(BLACKLIST_SECTION, key, val)
+                changed = True
         if changed:
             save_config(config)
 
@@ -98,6 +116,10 @@ def _create_initial_config() -> configparser.ConfigParser:
     detected = detect_default_launch_options(config)
     config.set("launch", "default_launch_options", detected)
     log(f"Detected default launch options: {detected}")
+
+    config.add_section(BLACKLIST_SECTION)
+    for key, val in _default_blacklist().items():
+        config.set(BLACKLIST_SECTION, key, val)
 
     return config
 
@@ -186,6 +208,38 @@ def get_icon_override(
         return None
     icon_val = entry.get("icon", "").strip()
     return icon_val if icon_val else None
+
+
+# blacklist
+
+
+def get_blacklist_enabled(config: Any) -> bool:
+    try:
+        return bool(config.getboolean(BLACKLIST_SECTION, "enabled", fallback=True))
+    except (AttributeError, ValueError):
+        return True
+
+
+def get_blacklist_patterns(config: Any) -> list[str]:
+    try:
+        raw = config.get(
+            BLACKLIST_SECTION,
+            "patterns",
+            fallback=", ".join(DEFAULT_BLACKLIST_PATTERNS),
+        )
+    except AttributeError:
+        raw = ", ".join(DEFAULT_BLACKLIST_PATTERNS)
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
+def is_blacklisted(name: str, config: Any) -> bool:
+    if not get_blacklist_enabled(config):
+        return False
+    lowered = name.lower()
+    return any(
+        fnmatch.fnmatchcase(lowered, pattern.lower())
+        for pattern in get_blacklist_patterns(config)
+    )
 
 
 # list of games currently tracked

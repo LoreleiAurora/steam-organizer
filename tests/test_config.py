@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 from steam_game_watcher import config as config_mod
 from steam_game_watcher.config import (
     detect_default_launch_options,
+    get_blacklist_enabled,
+    get_blacklist_patterns,
     get_default_launch_options,
     get_games_dir,
     get_icon_override,
@@ -17,6 +19,7 @@ from steam_game_watcher.config import (
     get_install_override,
     get_librarycache,
     get_steam_dir,
+    is_blacklisted,
     load_config,
     read_db,
     read_game_overrides,
@@ -53,8 +56,10 @@ def test_load_config_creates_default_file(
     assert (config_dir / "config.ini").is_file()
     assert cfg.has_section("paths")
     assert cfg.has_section("launch")
+    assert cfg.has_section("blacklist")
     assert cfg.get("paths", "games_dir").endswith("/Games")
     assert get_default_launch_options(cfg).endswith("%command%")
+    assert get_blacklist_enabled(cfg) is True
 
 
 def test_load_config_reads_existing_file(
@@ -265,6 +270,38 @@ def test_load_config_fills_missing_sections(
     saved.read(cfg_file)
     assert saved.has_option("paths", "steam_dir")
     assert saved.get("launch", "default_launch_options") == "%command%"
+
+
+def test_blacklist_helpers(tmp_path: Path) -> None:
+    cfg = _make_config(tmp_path / "Steam")
+    cfg.add_section("blacklist")
+    cfg.set("blacklist", "enabled", "true")
+    cfg.set("blacklist", "patterns", "Proton*, SteamLinuxRuntime*, Custom Game")
+
+    assert get_blacklist_enabled(cfg) is True
+    assert get_blacklist_patterns(cfg) == [
+        "Proton*",
+        "SteamLinuxRuntime*",
+        "Custom Game",
+    ]
+    assert is_blacklisted("Proton - Experimental", cfg) is True
+    assert is_blacklisted("SteamLinuxRuntime_sniper", cfg) is True
+    assert is_blacklisted("Custom Game", cfg) is True
+    assert is_blacklisted("Stardew Valley", cfg) is False
+
+    cfg.set("blacklist", "enabled", "false")
+    assert get_blacklist_enabled(cfg) is False
+    assert is_blacklisted("Proton - Experimental", cfg) is False
+
+
+def test_blacklist_defaults_when_section_missing(tmp_path: Path) -> None:
+    cfg = _make_config(tmp_path / "Steam")
+
+    assert get_blacklist_enabled(cfg) is True
+    assert is_blacklisted("Proton 9.0", cfg) is True
+    assert is_blacklisted("SteamLinuxRuntime", cfg) is True
+    assert is_blacklisted("Steamworks Shared", cfg) is True
+    assert is_blacklisted("Hollow Knight", cfg) is False
 
 
 def test_icons_and_librarycache_paths(tmp_path: Path) -> None:

@@ -6,6 +6,7 @@ from typing import Any
 
 from steam_game_watcher.config import (
     get_default_launch_options,
+    is_blacklisted,
 )
 from steam_game_watcher.steam import (
     find_localconfig_files,
@@ -59,10 +60,12 @@ def set_default_launch_options(config: Any) -> None:
     installed = get_installed_games(config)
     non_steam = get_non_steam_games(config)
     appids: set[str] = set()
-    for info in installed.values():
-        appids.add(info["appid"])
-    for info in non_steam.values():
-        appids.add(info["appid"])
+    for name, info in installed.items():
+        if not is_blacklisted(name, config):
+            appids.add(info["appid"])
+    for name, info in non_steam.items():
+        if not is_blacklisted(name.removeprefix("ns:"), config):
+            appids.add(info["appid"])
 
     for cfg_path in config_files:
         try:
