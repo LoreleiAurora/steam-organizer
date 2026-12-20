@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "steam-game-watcher"
-version = "0.1.0"
+version = "0.2.0"
 description = "Watches Steam library folders and maintains ~/Games/<game>/ with symlinks and launchers"
 readme = "README.md"
 license = "MIT"
